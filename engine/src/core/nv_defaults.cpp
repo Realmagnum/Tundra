@@ -200,10 +200,6 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_AD102_QSA", "1"},
             {"STRATA_AD102_OPT", "1"},
             {"STRATA_NV8211", "1"},
-            {"STRATA_RTX30_Q4", "1"},
-            {"STRATA_ATTN_PF", "1"},
-            {"STRATA_UC_SWZ", "1"},
-            {"STRATA_Q8_V70", "1"},
         };
 #ifdef STRATA_Q4_OPT
         if (strata::core::q4_opt_enabled()) {
