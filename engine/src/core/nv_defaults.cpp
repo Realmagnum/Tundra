@@ -50,8 +50,8 @@ bool icontains(const char* hay, const char* needle) {
 bool adapt_fetch_default_card(int major, int minor, uint64_t vram_bytes) {
     const int cc = strata::cc_of(major, minor);
     if (vram_bytes == 0) return false;
-    if ((cc / 10) == 12) return vram_bytes <= kAdaptFetchMaxVramBytes;
-    if (cc == 86 || cc == 89) return vram_bytes <= kAdaptFetchLowVramBytes;
+    if ((cc / 10) == 12 || cc == 89) return vram_bytes <= kAdaptFetchMaxVramBytes;
+    if (cc == 86) return vram_bytes <= kAdaptFetchLowVramBytes;
     return false;
 }
 
@@ -200,6 +200,10 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_AD102_QSA", "1"},
             {"STRATA_AD102_OPT", "1"},
             {"STRATA_NV8211", "1"},
+            {"STRATA_RTX30_Q4", "1"},
+            {"STRATA_ATTN_PF", "1"},
+            {"STRATA_UC_SWZ", "1"},
+            {"STRATA_Q8_V70", "1"},
         };
 #ifdef STRATA_Q4_OPT
         if (strata::core::q4_opt_enabled()) {

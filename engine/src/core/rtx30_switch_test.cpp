@@ -52,7 +52,8 @@ int main() {
     // --- rejected non-sm_86 / integrated cards
     CHECK(!sc::rtx30_card_props_ok(8, 0, 0, 80 * GiB, 108)); // A100 sm_80
     CHECK(!sc::rtx30_card_props_ok(8, 7, 1, 64 * GiB, 16));  // Jetson Orin sm_87 integrated
-    CHECK(!sc::rtx30_card_props_ok(8, 9, 0, 24 * GiB, 128)); // RTX 4090 sm_89
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 16 * GiB, 34));  // RTX 4060 Ti 16GB (34 SMs, sm_89)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 24 * GiB, 128)); // RTX 4090 sm_89
     CHECK(!sc::rtx30_card_props_ok(12, 0, 0, 32 * GiB, 170));// RTX 5090 sm_120
     CHECK(!sc::rtx30_card_props_ok(12, 1, 1, 128 * GiB, 48));// GB10 sm_121
     CHECK(!sc::rtx30_card_props_ok(7, 5, 0, 24 * GiB, 72));  // Titan RTX sm_75
@@ -65,7 +66,7 @@ int main() {
     CHECK(effective("1", nullptr, 8, 6, 0, 24 * GiB, 84) == 2);
     CHECK(effective("1", "1", 8, 6, 0, 24 * GiB, 84) == 1);
     CHECK(effective(nullptr, "1", 8, 6, 0, 12 * GiB, 80) == 1);
-    CHECK(effective("1", nullptr, 8, 9, 0, 24 * GiB, 128) == 0); // refused on RTX 4090
+    CHECK(effective("1", nullptr, 8, 9, 0, 24 * GiB, 128) == 2); // enabled on Ada sm_89
     CHECK(effective("1", "1", 12, 0, 0, 32 * GiB, 170) == 0);    // refused on RTX 5090
     CHECK(effective("1", nullptr, 8, 0, 0, 80 * GiB, 108) == 0); // refused on A100
 

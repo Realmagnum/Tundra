@@ -1764,8 +1764,7 @@ bool ad102_b6_on() {
     if (supported[dev] == 0) {
         cudaDeviceProp p{};
         if (cudaGetDeviceProperties(&p, dev) != cudaSuccess) return false;
-        supported[dev] = p.major == 8 && p.minor == 9 && p.multiProcessorCount == 114 &&
-                         p.memoryBusWidth == 384 && p.l2CacheSize >= (72 << 20) ? 1 : -1;
+        supported[dev] = p.major == 8 && p.minor == 9 && p.l2CacheSize >= (30 << 20) ? 1 : -1;
     }
     return supported[dev] == 1;
 }
@@ -6459,10 +6458,10 @@ constexpr IlRows kIlRows_120[] = {
 // mmvq_il_parity's check_tables rebuilds the table from the two source runs and compares.
 constexpr IlRows kIlRows_89[] = {
     {23, {{0, 0, 0, 0, 0}, {0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}}},   // IQ4_XS
-    {12, {{0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}}},   // Q4_K
-    {13, {{0, 0, 1, 1, 0}, {0, 0, 1, 1, 0}, {0, 0, 1, 0, 0}}},   // Q5_K
-    {14, {{0, 0, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, 1, 1}}},   // Q6_K
-    {11, {{0, 0, 1, 0, 1}, {0, 1, 1, 1, 1}, {0, 1, 1, 1, 1}}},   // Q3_K
+    {12, {{1, 0, 2, 2, 2}, {1, 0, 1, 1, 1}, {2, 0, 1, 1, 1}}},   // Q4_K (AD106)
+    {13, {{4, 0, 1, 1, 0}, {2, 0, 1, 1, 0}, {1, 0, 1, 1, 2}}},   // Q5_K (AD106)
+    {14, {{1, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 0, 1, 1, 1}}},   // Q6_K (AD106)
+    {11, {{2, 1, 1, 1, 1}, {4, 1, 1, 1, 1}, {1, 1, 1, 1, 1}}},   // Q3_K (AD106)
 };
 // sm_80: read off mmvq_il_parity --bench --emit-table on a CMP 170HX (GA100, 70 SMs, HBM2e 1.5 TB/s), the same 3% rule;
 // bitwise equal to native_mmvq (the tool checks every case).
@@ -6855,7 +6854,7 @@ int il_pf_86_q4(int type, int ncols, int n_out) {
     if (!strata::core::q4_opt_enabled()) return 0;
     static const bool env = [] { const char* v = std::getenv("STRATA_MMVQ_IL_86Q"); return v != nullptr && std::atoi(v) != 0; }();
     static const bool wide = il_env_on("STRATA_MMVQ_IL_WIDE");
-    if (!env || g_tune_rows != 0 || il_pf_env() >= 0 || (ncols > 4 && !wide) || ncols < 2 || ncols > 8 || il_cc() != 86) return 0;
+    if (!env || g_tune_rows != 0 || il_pf_env() >= 0 || (ncols > 4 && !wide) || ncols < 2 || ncols > 8 || (il_cc() != 86 && il_cc() != 89)) return 0;
     for (const IlEnvRow& e : il_env_rows())   // a STRATA_MMVQ_IL_ROWS cell wins
         if (e.type == type && e.ncols == ncols) return 0;
     const int cls = n_out < 2048 ? 0 : n_out < 4096 ? 1 : n_out < 8192 ? 2 : n_out < 12288 ? 3 : 4;

@@ -89,10 +89,10 @@ inline Rtx30Request rtx30_q4_request() {
     return r;
 }
 
-/// Pure card guard (unit-tested without GPU): discrete NVIDIA Ampere GA102/GA104/GA106/GA107 (sm_86).
-/// Excludes sm_80 (A100/A30), sm_87 (Jetson Orin integrated), sm_89 (Ada), sm_120/121 (Blackwell), Turing/Volta/Pascal.
+/// Pure card guard (unit-tested without GPU): discrete NVIDIA Ampere (sm_86) and Ada (sm_89).
+/// Excludes sm_80 (A100/A30), sm_87 (Jetson Orin integrated), sm_120/121 (Blackwell), Turing/Volta/Pascal.
 inline bool rtx30_card_props_ok(int major, int minor, int integrated, uint64_t total_mem, int mp_count) {
-    return major == 8 && minor == 6 && integrated == 0 && mp_count >= kRtx30MinSmCount &&
+    return major == 8 && (minor == 6 || minor == 9) && integrated == 0 && mp_count >= kRtx30MinSmCount &&
            total_mem >= kRtx30MinVramBytes;
 }
 
