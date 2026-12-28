@@ -74,7 +74,7 @@ inline bool rtx30_nvml_may_have_sm86() noexcept {
             for (unsigned int i = 0; i < n; ++i) {
                 void* dev = nullptr;
                 int maj = 0, min = 0;
-                if (fn_dev(i, &dev) == 0 && fn_cap(dev, &maj, &min) == 0 && maj == 8 && min == 6) {
+                if (fn_dev(i, &dev) == 0 && fn_cap(dev, &maj, &min) == 0 && maj == 8 && (min == 6 || min == 9)) {
                     found_86 = true;
                     break;
                 }
