@@ -6458,10 +6458,18 @@ constexpr IlRows kIlRows_120[] = {
 // mmvq_il_parity's check_tables rebuilds the table from the two source runs and compares.
 constexpr IlRows kIlRows_89[] = {
     {23, {{0, 0, 0, 0, 0}, {0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}}},   // IQ4_XS
-    {12, {{1, 0, 2, 2, 2}, {1, 0, 1, 1, 1}, {2, 0, 1, 1, 1}}},   // Q4_K (AD106)
-    {13, {{4, 0, 1, 1, 0}, {2, 0, 1, 1, 0}, {1, 0, 1, 1, 2}}},   // Q5_K (AD106)
-    {14, {{1, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 0, 1, 1, 1}}},   // Q6_K (AD106)
-    {11, {{2, 1, 1, 1, 1}, {4, 1, 1, 1, 1}, {1, 1, 1, 1, 1}}},   // Q3_K (AD106)
+    {12, {{0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}}},   // Q4_K
+    {13, {{0, 0, 1, 1, 0}, {0, 0, 1, 1, 0}, {0, 0, 1, 0, 0}}},   // Q5_K
+    {14, {{0, 0, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, 1, 1}}},   // Q6_K
+    {11, {{0, 0, 1, 0, 1}, {0, 1, 1, 1, 1}, {0, 1, 1, 1, 1}}},   // Q3_K
+};
+// Ada AD106/AD107 (sm_89, <= 36 SMs, e.g. RTX 4060 Ti 8/16 GB): measured via mmvq_il_parity --bench --emit-table.
+constexpr IlRows kIlRows_89_ad106[] = {
+    {23, {{0, 0, 0, 0, 0}, {0, 0, 1, 1, 1}, {0, 0, 1, 1, 1}}},   // IQ4_XS (kept unchanged)
+    {12, {{1, 0, 2, 2, 2}, {1, 0, 1, 1, 1}, {2, 0, 1, 1, 1}}},   // Q4_K
+    {13, {{4, 0, 1, 1, 0}, {2, 0, 1, 1, 0}, {1, 0, 1, 1, 2}}},   // Q5_K
+    {14, {{1, 0, 0, 0, 0}, {1, 0, 0, 0, 0}, {1, 0, 1, 1, 1}}},   // Q6_K
+    {11, {{2, 1, 1, 1, 1}, {4, 1, 1, 1, 1}, {1, 1, 1, 1, 1}}},   // Q3_K
 };
 // sm_80: read off mmvq_il_parity --bench --emit-table on a CMP 170HX (GA100, 70 SMs, HBM2e 1.5 TB/s), the same 3% rule;
 // bitwise equal to native_mmvq (the tool checks every case).
@@ -6593,17 +6601,25 @@ constexpr IlRows58 kIlRows58_121[] = {   // GB10 (DGX Spark, sm_121), mmvq_il_pa
     {11, {{4, 2, 4, 4, 2}, {2, 4, 4, 2, 1}, {2, 4, 2, 4, 4}, {1, 1, 2, 4, 2}}},   // Q3_K
 };
 struct Il58Arch { int cc; const IlRows58* t; size_t n; };
-constexpr IlRows58 kIlRows58_89[] = {   // Ada AD106 (sm_89): mmvq_il_parity --bench --emit-table (bitwise)
+constexpr IlRows58 kIlRows58_89[] = {   // Ada RTX 4070 (sm_89): mmvq_il_parity --bench --emit-table (bitwise)
     {23, {{0, 4, 4, 2, 2}, {0, 4, 2, 2, 2}, {0, 2, 2, 2, 2}, {0, 1, 1, 1, 1}}},   // IQ4_XS
-    {12, {{1, 0, 1, 4, 4}, {4, 1, 2, 4, 4}, {0, 4, 4, 4, 4}, {2, 4, 2, 4, 4}}},   // Q4_K (AD106)
-    {13, {{2, 0, 2, 4, 4}, {2, 1, 2, 4, 4}, {1, 4, 4, 2, 2}, {2, 1, 1, 4, 4}}},   // Q5_K (AD106)
-    {14, {{4, 0, 1, 1, 1}, {2, 4, 2, 4, 4}, {4, 2, 4, 4, 4}, {1, 1, 1, 1, 4}}},   // Q6_K (AD106)
-    {11, {{4, 4, 2, 2, 4}, {2, 4, 1, 1, 1}, {2, 4, 4, 4, 4}, {2, 4, 4, 4, 2}}},   // Q3_K (AD106)
+    {12, {{0, 2, 2, 2, 2}, {0, 4, 2, 4, 4}, {0, 2, 2, 4, 4}, {0, 4, 2, 2, 2}}},   // Q4_K
+    {13, {{0, 2, 2, 2, 2}, {1, 4, 4, 4, 4}, {0, 4, 4, 2, 2}, {0, 1, 2, 2, 2}}},   // Q5_K
+    {14, {{0, 2, 1, 4, 4}, {0, 2, 4, 2, 2}, {2, 2, 4, 2, 2}, {0, 1, 1, 4, 4}}},   // Q6_K
+    {11, {{2, 4, 2, 2, 4}, {0, 1, 1, 1, 1}, {0, 1, 1, 1, 1}, {0, 4, 2, 4, 2}}},   // Q3_K
+};
+constexpr IlRows58 kIlRows58_89_ad106[] = {   // Ada AD106/AD107 (sm_89, <= 36 SMs): mmvq_il_parity --bench --emit-table
+    {23, {{0, 4, 4, 2, 2}, {0, 4, 2, 2, 2}, {0, 2, 2, 2, 2}, {0, 1, 1, 1, 1}}},   // IQ4_XS (kept unchanged)
+    {12, {{1, 0, 1, 4, 4}, {4, 1, 2, 4, 4}, {0, 4, 4, 4, 4}, {2, 4, 2, 4, 4}}},   // Q4_K
+    {13, {{2, 0, 2, 4, 4}, {2, 1, 2, 4, 4}, {1, 4, 4, 2, 2}, {2, 1, 1, 4, 4}}},   // Q5_K
+    {14, {{4, 0, 1, 1, 1}, {2, 4, 2, 4, 4}, {4, 2, 4, 4, 4}, {1, 1, 1, 1, 4}}},   // Q6_K
+    {11, {{4, 4, 2, 2, 4}, {2, 4, 1, 1, 1}, {2, 4, 4, 4, 4}, {2, 4, 4, 4, 2}}},   // Q3_K
 };
 constexpr Il58Arch kIl58Arch[] = {
     {70, kIlRows58_70, sizeof(kIlRows58_70) / sizeof(IlRows58)},
     {80, kIlRows58_80, sizeof(kIlRows58_80) / sizeof(IlRows58)},
     {89, kIlRows58_89, sizeof(kIlRows58_89) / sizeof(IlRows58)},
+    {890, kIlRows58_89_ad106, sizeof(kIlRows58_89_ad106) / sizeof(IlRows58)},   // AD106/AD107 (<= 36 SMs)
 #ifdef STRATA_RTX30_CUDA
     {861, kIlRows58_86, sizeof(kIlRows58_86) / sizeof(IlRows58)},   // sm_86 under STRATA_RTX30_Q4=1
 #endif  // STRATA_RTX30_CUDA
@@ -6675,6 +6691,7 @@ constexpr IlArch kIlArch[] = {
     {861, kIlRows_86_rtx30, sizeof(kIlRows_86_rtx30) / sizeof(IlRows)},   // STRATA_RTX30_Q4=1 on sm_86 (RTX 3090 Ti measured)
 #endif  // STRATA_RTX30_CUDA
     {89, kIlRows_89, sizeof(kIlRows_89) / sizeof(IlRows)},   // Ada: the cells where an RTX 4070 and an RTX 4080 agree
+    {890, kIlRows_89_ad106, sizeof(kIlRows_89_ad106) / sizeof(IlRows)},   // Ada AD106/AD107 (<= 36 SMs: RTX 4060 / 4060 Ti)
     // 147-verify: RTX PRO 5000 Blackwell (110 SMs).  Only 12.0 cards with 80+ SMs (il_cc's 1201) take it: the shared table
     // was measured on an RTX 5070 (48 SMs) and stays that card's
     {1201, kIlRows_120, sizeof(kIlRows_120) / sizeof(IlRows)},
@@ -6769,6 +6786,8 @@ int il_cc() {
         int sms = 0;
         if (cc[dev] == 120 && cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) == cudaSuccess && sms >= 80)
             cc[dev] = 1201;
+        if (cc[dev] == 89 && cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev) == cudaSuccess && sms > 0 && sms <= 36)
+            cc[dev] = 890;
 #ifdef STRATA_RTX30_CUDA
         if (cc[dev] == 86 && strata::core::rtx30_q4_active(dev) &&
             strata::core::rtx30_q4_env_sub("STRATA_RTX30_Q4_MMVQ_IL58", true))
@@ -6854,7 +6873,7 @@ int il_pf_86_q4(int type, int ncols, int n_out) {
     if (!strata::core::q4_opt_enabled()) return 0;
     static const bool env = [] { const char* v = std::getenv("STRATA_MMVQ_IL_86Q"); return v != nullptr && std::atoi(v) != 0; }();
     static const bool wide = il_env_on("STRATA_MMVQ_IL_WIDE");
-    if (!env || g_tune_rows != 0 || il_pf_env() >= 0 || (ncols > 4 && !wide) || ncols < 2 || ncols > 8 || (il_cc() != 86 && il_cc() != 89)) return 0;
+    if (!env || g_tune_rows != 0 || il_pf_env() >= 0 || (ncols > 4 && !wide) || ncols < 2 || ncols > 8 || (il_cc() != 86 && il_cc() != 89 && il_cc() != 890)) return 0;
     for (const IlEnvRow& e : il_env_rows())   // a STRATA_MMVQ_IL_ROWS cell wins
         if (e.type == type && e.ncols == ncols) return 0;
     const int cls = n_out < 2048 ? 0 : n_out < 4096 ? 1 : n_out < 8192 ? 2 : n_out < 12288 ? 3 : 4;
