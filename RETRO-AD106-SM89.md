@@ -23,7 +23,7 @@
 | **MTP4 `json-write`** (6 295 ток.) | 36,77 с (180,0 t/s) | 27,53 с (243,7 t/s) | **20,39 с** (275,0 t/s, 5 140 ток.) | — | — | **25,23 с (268,5 t/s, JSON OK)** |
 | **MTP4 `diff-edit`** | 3,14 с (147,8 t/s) | 2,79 с (170,1 t/s) | 3,05 с (174,8 t/s) | — | — | **3,21 с (189,8 t/s, 276 ток.)** |
 | **MTP4 Agent сумма** | 60,84 с | 49,52 с | **42,13 с** | — | — | **45,21 с (−8,7% к v0.1.0 / −25,7% к Strata)** |
-| **Качество (`steps-quality.json`)** | — | — | — | — | — | **5/6 PASS (9,7 с)** (`r1..r5` PASS, `r6-bytes`: 36 vs 35) |
+| **Качество (`steps-quality.json`, `score.py`)** | **5/6 PASS (12,3 с)** (`r6`: 36 vs 35) | **5/6 PASS (12,6 с)** (`r6`: 36 vs 35) | — | — | — | **5/6 PASS (9,7 с, −23,0% к v0.1.0)** |
 
 ---
 
@@ -58,7 +58,7 @@
 
 На базе актуального `upstream/main` (`e7695b1cb`, где автор уже починил переиспользование KV между проходами `reasoning_budget` и авто-миграцию некалиброванного профиля):
 
-1. **PR 1 (`pr/lookup-default-cuda-wide`)** — `[Engine] Preserve default --lookup-max-t 12 on wide CUDA builds` (`lookup_default.hpp`, `generate.cpp`, `lookup_default_test.cpp`): исправляет отключение 12-токенного lookup на CUDA при `STRATA_WINDOW_MAX_T > 8`, сохраняя `0` на HIP и Metal.
-2. **PR 2 (`pr/ada-sm89-defaults`)** — `[Engine] Fix Ada (sm_89) defaults for 8-32 GiB GPUs (disable W8A8, enable CPU_IQ_ALL_EXACT1, 16 GiB ADAPT_FETCH)` (`nv_defaults.cpp`, `nv_defaults.hpp`, `nv_defaults_test.cpp`, `adapt_fetch_default_test.cpp`).
-3. **PR 3 (`pr/ada-sm89-rtx30-exact`)** — `[Engine] Enable bit-exact STRATA_RTX30_Q4_EXACT on discrete Ada (sm_89) GPUs` (`rtx30_q4.hpp`, `rtx30_firstuse.hpp`, `rtx30_switch_test.cpp`, `nv_defaults.cpp`, `nv_defaults_test.cpp`).
-4. **PR 4 (`pr/ada-sm89-preset-and-mmvq`)** — `[Engine] Add native ada-89 preset and Ada L2 / AD106 MMVQ_IL tuning` (`CMakePresets.json`, `native_mmvq.cu` с отдельным ключом `890` для `sms <= 36`, чтобы не трогать 4070/4080/4090).
+1. **PR #5 (`pr/lookup-default-cuda-wide`)** — https://github.com/alesha-pro/Tundra/pull/5 — `[Engine] Preserve default --lookup-max-t 12 on wide CUDA builds (STRATA_WINDOW_MAX_T >= 12)` (`lookup_default.hpp`, `generate.cpp`, `lookup_default_test.cpp`).
+2. **PR #6 (`pr/ada-sm89-defaults`)** — https://github.com/alesha-pro/Tundra/pull/6 — `[Engine] Fix Ada (sm_89) defaults for 8-32 GiB GPUs (disable W8A8, enable CPU_IQ_ALL_EXACT1, 16 GiB ADAPT_FETCH)` (`nv_defaults.cpp`, `nv_defaults_test.cpp`, `adapt_fetch_default_test.cpp`).
+3. **PR #7 (`pr/ada-sm89-rtx30-exact`)** — https://github.com/alesha-pro/Tundra/pull/7 — `[Engine] Enable bit-exact STRATA_RTX30_Q4_EXACT on discrete Ada (sm_89) GPUs` (`rtx30_q4.hpp`, `rtx30_firstuse.hpp`, `rtx30_switch_test.cpp`, `nv_defaults.cpp`, `nv_defaults_test.cpp`).
+4. **PR #8 Draft (`pr/ada-sm89-preset-and-mmvq`)** — https://github.com/alesha-pro/Tundra/pull/8 — `[Engine] Add native ada-89 CMake preset and Ada L2 / AD106 MMVQ_IL tuning` (`CMakePresets.json`, `native_mmvq.cu` с отдельным ключом `890` для `sms <= 36`).
