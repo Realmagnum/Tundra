@@ -52,4 +52,4 @@ Packaged runtime: `D:\AI\runtimes\tundra-sm89-opt\tundra.exe` (SHA-256 `65FBA950
 | — Python (`code-edit`, 4739 tok) | 20.93 s (249.2 tok/s) | 19.19 s (274.4 tok/s) | **16.77 s (316.8 tok/s)** | **−12.6% wall / +15.5% decode** |
 | — JSON (`json-write`, 6295 tok, valid JSON) | 36.77 s (180.0 tok/s) | 27.53 s (243.7 tok/s) | **25.23 s (268.5 tok/s)** | **−8.4% wall / +10.2% decode** |
 | — Diff (`diff-edit`) | 3.14 s (147.8 tok/s) | 2.79 s (170.1 tok/s) | **3.21 s (189.8 tok/s, 276 tok)** | **+11.6% decode** |
-| **Quality (`steps-quality.json`, `score.py`)** | — | — | **5/6 PASS (9.7 s)** | `r1..r5` PASS, `r6-bytes` 36 vs 35 |
+| **Quality (`steps-quality.json`, `score.py`)** | 5/6 PASS (12.3 s) | 5/6 PASS (12.6 s) | **5/6 PASS (9.7 s)** | **−23.0% wall, identical 5/6 score** |
