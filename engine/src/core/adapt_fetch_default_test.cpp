@@ -66,9 +66,12 @@ int main() {
     CHECK(adapt_fetch_default_card(8, 6, 8 * GiB));                      // RTX 3070 8 GB (Track 6A)
     CHECK(adapt_fetch_default_card(8, 6, 12 * GiB));                     // RTX 3060 12 GB (Track 6A)
     CHECK(!adapt_fetch_default_card(8, 6, 16 * GiB));                    // RTX A4000 16 GB (> 13 GiB)
-    CHECK(adapt_fetch_default_card(8, 9, 8 * GiB));                      // RTX 4060 8 GB (Track 6A)
-    CHECK(adapt_fetch_default_card(8, 9, 12 * GiB));                     // RTX 4070 / 4070 Ti 12 GB (Track 6A)
-    CHECK(!adapt_fetch_default_card(8, 9, 16 * GiB));                    // RTX 4080 16 GB (> 13 GiB)
+    CHECK(adapt_fetch_default_card(8, 9, 8 * GiB));                      // RTX 4060 8 GB
+    CHECK(adapt_fetch_default_card(8, 9, 12 * GiB));                     // RTX 4070 / 4070 Ti 12 GB
+    CHECK(adapt_fetch_default_card(8, 9, 16 * GiB));                     // RTX 4060 Ti 16 GB / 4070 Ti Super / 4080 16 GB
+    CHECK(!adapt_fetch_default_card(8, 9, 20 * GiB));                    // RTX 4000 Ada 20 GB (> 16 GiB)
+    CHECK(!adapt_fetch_default_card(8, 9, 24 * GiB));                    // RTX 4090 24 GB (> 16 GiB)
+    CHECK(!adapt_fetch_default_card(8, 9, 32 * GiB));                    // RTX 5000 Ada 32 GB (> 16 GiB)
     CHECK(!adapt_fetch_default_card(9, 0, 16 * GiB));
     CHECK(!adapt_fetch_default_card(10, 0, 16 * GiB));
     CHECK(!adapt_fetch_default_card(6, 0, 16 * GiB));                    // P100 16 GB
@@ -126,7 +129,11 @@ int main() {
     CHECK(lacks(nv_default_env(8, 6, false, 24 * GiB), "STRATA_PF_GEMM_W8A8"));   // #10804: opt-in only on sm_86
     CHECK(has(nv_default_env(8, 9, false, 12 * GiB), "STRATA_ADAPT_FETCH", "2"));
     CHECK(lacks(nv_default_env(8, 6, false, 16 * GiB), "STRATA_ADAPT_FETCH"));
-    CHECK(lacks(nv_default_env(8, 9, false, 16 * GiB), "STRATA_ADAPT_FETCH"));
+    CHECK(has(nv_default_env(8, 9, false, 16 * GiB), "STRATA_ADAPT_FETCH", "2"));
+    CHECK(lacks(nv_default_env(8, 9, false, 16 * GiB), "STRATA_PF_GEMM_W8A8"));
+    CHECK(lacks(nv_default_env(8, 9, false, 20 * GiB), "STRATA_ADAPT_FETCH"));
+    CHECK(lacks(nv_default_env(8, 9, false, 24 * GiB), "STRATA_ADAPT_FETCH"));
+    CHECK(lacks(nv_default_env(8, 9, false, 32 * GiB), "STRATA_ADAPT_FETCH"));
     CHECK(lacks(nv_default_env(7, 0, false, 16 * GiB), "STRATA_ADAPT_FETCH"));
     CHECK(lacks(nv_default_env(6, 0, false, 16 * GiB), "STRATA_ADAPT_FETCH"));
     CHECK(lacks(nv_default_env(8, 0, false, 16 * GiB), "STRATA_ADAPT_FETCH"));

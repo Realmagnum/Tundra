@@ -50,8 +50,8 @@ bool icontains(const char* hay, const char* needle) {
 bool adapt_fetch_default_card(int major, int minor, uint64_t vram_bytes) {
     const int cc = strata::cc_of(major, minor);
     if (vram_bytes == 0) return false;
-    if ((cc / 10) == 12) return vram_bytes <= kAdaptFetchMaxVramBytes;
-    if (cc == 86 || cc == 89) return vram_bytes <= kAdaptFetchLowVramBytes;
+    if ((cc / 10) == 12 || cc == 89) return vram_bytes <= kAdaptFetchMaxVramBytes;
+    if (cc == 86) return vram_bytes <= kAdaptFetchLowVramBytes;
     return false;
 }
 
@@ -187,13 +187,14 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_PLE_COMPACT", "1"},
             {"STRATA_PLE_COPY_STREAM", "1"},
             {"STRATA_PF_FUSED_KQ", "1"},
+            {"STRATA_CPU_IQ_ALL_EXACT1", "1"},
             {"STRATA_PREFILL_CPU_SHARE_NT", "32"},
             {"STRATA_PREFILL_CPU_SHARE_MAX", "6144"},
             {"STRATA_KQP_CUDA", "1"},
             {"STRATA_KQP_CUDA_FAST", "1"},
             {"STRATA_HC_BF16TC", "1"},
             {"STRATA_K256_CPASYNC", "1"},
-            {"STRATA_PF_GEMM_W8A8", "1"},
+            // Match sm_86 (#10804): STRATA_PF_GEMM_W8A8=1 shifts deep-context (247K) reasoning trajectory on sm_89; keep opt-in only.
             {"STRATA_PA_I8_TR", "1"},
             {"STRATA_DQ_FAST", "1"},
             {"STRATA_AD102_QSA", "1"},
