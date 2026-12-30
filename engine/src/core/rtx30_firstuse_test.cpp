@@ -127,6 +127,45 @@ int main() {
     set_env_var("STRATA_RTX30_LAZY_MODULES", nullptr);
     set_env_var("STRATA_RTX30_Q4_EXACT", nullptr);
 
+    // Clean-env early decision: homogeneous sm_89 enables LAZY; sm_86 / mixed / off-switches stay off.
+    check(rtx30_want_lazy_modules_ex(true, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, true),
+          "clean env on homogeneous sm_89 enables LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, false),
+          "clean env on sm_86 or mixed GPUs keeps LAZY off");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, nullptr, nullptr, nullptr, "0", nullptr, true),
+          "STRATA_SM89_PERF=0 disables clean-env sm_89 LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, nullptr, nullptr, nullptr, nullptr, "026", true),
+          "STRATA_DEFAULTS=026 disables clean-env sm_89 LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, "0", nullptr, nullptr, nullptr, nullptr, nullptr, true),
+          "explicit STRATA_RTX30_Q4=0 disables sm_89 LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, "0", nullptr, nullptr, nullptr, nullptr, true),
+          "explicit STRATA_RTX30_Q4_EXACT=0 disables sm_89 LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, nullptr, "0", nullptr, nullptr, nullptr, true),
+          "explicit STRATA_RTX30_LAZY_MODULES=0 disables sm_89 LAZY");
+    check(!rtx30_want_lazy_modules_ex(true, nullptr, nullptr, nullptr, "EAGER", nullptr, nullptr, true),
+          "explicit CUDA_MODULE_LOADING=EAGER wins on sm_89");
+    check(rtx30_want_lazy_modules_ex(true, "1", nullptr, nullptr, nullptr, nullptr, nullptr, false),
+          "explicit STRATA_RTX30_Q4=1 fast enables LAZY on sm_86");
+    check(rtx30_want_lazy_modules_ex(true, nullptr, "1", nullptr, nullptr, nullptr, nullptr, false),
+          "explicit STRATA_RTX30_Q4_EXACT=1 enables LAZY on sm_86");
+
+    // End-to-end clean-env application on homogeneous sm_89 vs non-sm_89.
+    set_env_var("STRATA_RTX30_Q4", nullptr);
+    set_env_var("STRATA_RTX30_Q4_EXACT", nullptr);
+    set_env_var("STRATA_RTX30_LAZY_MODULES", nullptr);
+    set_env_var("STRATA_SM89_PERF", nullptr);
+    set_env_var("STRATA_DEFAULTS", nullptr);
+    set_env_var("CUDA_MODULE_LOADING", nullptr);
+    check(!rtx30_apply_lazy_module_loading_for(true, true, false), "clean env on sm_86 leaves LAZY unset");
+    check(env_equals("CUDA_MODULE_LOADING", nullptr), "clean env on sm_86 leaves env unset");
+    check(rtx30_apply_lazy_module_loading_for(true, true, true), "clean env on homogeneous sm_89 sets LAZY");
+    check(env_equals("CUDA_MODULE_LOADING", "LAZY"), "clean env on sm_89 sets CUDA_MODULE_LOADING=LAZY");
+    set_env_var("CUDA_MODULE_LOADING", nullptr);
+    set_env_var("STRATA_SM89_PERF", "0");
+    check(!rtx30_apply_lazy_module_loading_for(true, true, true), "STRATA_SM89_PERF=0 blocks clean-env LAZY");
+    check(env_equals("CUDA_MODULE_LOADING", nullptr), "STRATA_SM89_PERF=0 leaves env unset");
+    set_env_var("STRATA_SM89_PERF", nullptr);
+
     if (g_fail != 0) {
         std::fprintf(stderr, "rtx30_firstuse_test: %d failure(s)\n", g_fail);
         return 1;

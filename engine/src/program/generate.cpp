@@ -5465,11 +5465,10 @@ int main(int argc, char** argv) {
         strata::spec::SuffixDrafter::set_sam_default(metal_sfx);
     }
 #elif defined(STRATA_RTX30_CUDA)
-    strata::spec::SuffixDrafter::set_v2_default(strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_SUFFIX", true) || strata::core::kqp_amd_active() ||
-                                                 strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SUFFIX", true));   // REVIEW-NV M3: the released suffix index unless R9700 / KQP-AMD / RTX30 or the main card takes the #8211 defaults (below)
+    // Defer rtx30_q4_feature_fast() until after apply_nv_defaults() below so clean-env defaults are applied first.
+    strata::spec::SuffixDrafter::set_v2_default(strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_SUFFIX", true) || strata::core::kqp_amd_active());
     strata::spec::SuffixDrafter::set_v3_default(false);
-    strata::spec::SuffixDrafter::set_sam_default(strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_SAM", true) || strata::core::kqp_amd_active() ||
-                                                 strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SAM", true));     // 128K Incremental SAM (off unless STRATA_R9700_Q4=1, STRATA_KQP_R9700/STRIX or STRATA_RTX30_Q4=1 fast)
+    strata::spec::SuffixDrafter::set_sam_default(strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_SAM", true) || strata::core::kqp_amd_active());
 #else  // not STRATA_RTX30_CUDA: the base text
     strata::spec::SuffixDrafter::set_v2_default(strata::core::r9700_q4_draft_part("STRATA_R9700_Q4_SUFFIX", true) || strata::core::kqp_amd_active());   // REVIEW-NV M3: the released suffix index unless R9700/KQP-AMD or the main card takes the #8211 defaults (below)
     strata::spec::SuffixDrafter::set_v3_default(false);
@@ -5595,8 +5594,16 @@ int main(int argc, char** argv) {
                 const char* pv = ::strata::program::RuntimeConfig::value("STRATA_PRIMARY_DEVICE");
                 const int pd = pv != nullptr ? std::atoi(pv) : 0;
                 g_nv8211_main = strata::nv8211_device(pd > 0 && pd < nd ? pd : 0);
+#ifdef STRATA_RTX30_CUDA
+                strata::spec::SuffixDrafter::set_v2_default(g_nv8211_main || strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SUFFIX", true));
+                strata::spec::SuffixDrafter::set_v3_default(g_nv8211_main);
+                if (strata::core::rtx30_q4_feature_fast("STRATA_RTX30_Q4_SAM", true)) {
+                    strata::spec::SuffixDrafter::set_sam_default(true);
+                }
+#else
                 strata::spec::SuffixDrafter::set_v2_default(g_nv8211_main);
                 strata::spec::SuffixDrafter::set_v3_default(g_nv8211_main);
+#endif  // STRATA_RTX30_CUDA
             }
 #endif
             {   // round 0212: the K-quant MMQ prompt kernels, on by default for compute capability 8.0+ (STRATA_MMQ_KQ=0 or STRATA_NV_KQ_DEFAULT=0 turns them off); the lowest compute capability decides

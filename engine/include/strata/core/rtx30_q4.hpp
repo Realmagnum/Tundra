@@ -83,16 +83,40 @@ inline Rtx30Request rtx30_q4_resolve(const char* q, const char* ex) {
     return {0, false};                                                           // unset: OFF by default
 }
 
-inline Rtx30Request rtx30_q4_request() {
-    static const Rtx30Request r =
+namespace rtx30_detail {
+inline std::atomic<int>& request_cache() noexcept {
+    // 0 = uninitialized; otherwise 8 | (explicit_req ? 4 : 0) | (mode & 3)
+    static std::atomic<int> v{0};
+    return v;
+}
+inline int pack_request(Rtx30Request r) noexcept {
+    return 8 | (r.explicit_req ? 4 : 0) | (r.mode & 3);
+}
+inline Rtx30Request unpack_request(int packed) noexcept {
+    return {packed & 3, (packed & 4) != 0};
+}
+}  // namespace rtx30_detail
+
+/// Re-reads STRATA_RTX30_Q4 / STRATA_RTX30_Q4_EXACT and updates the cached request.
+/// Called by apply_nv_defaults() after injecting per-architecture defaults so an earlier
+/// query cannot permanently pin a disabled {0, false} state.
+inline Rtx30Request rtx30_q4_refresh_request() noexcept {
+    const Rtx30Request r =
         rtx30_q4_resolve(std::getenv("STRATA_RTX30_Q4"), std::getenv("STRATA_RTX30_Q4_EXACT"));
+    rtx30_detail::request_cache().store(rtx30_detail::pack_request(r), std::memory_order_release);
     return r;
 }
 
-/// Pure card guard (unit-tested without GPU): discrete NVIDIA Ampere GA102/GA104/GA106/GA107 (sm_86).
-/// Excludes sm_80 (A100/A30), sm_87 (Jetson Orin integrated), sm_89 (Ada), sm_120/121 (Blackwell), Turing/Volta/Pascal.
+inline Rtx30Request rtx30_q4_request() {
+    const int cached = rtx30_detail::request_cache().load(std::memory_order_acquire);
+    if (cached != 0) return rtx30_detail::unpack_request(cached);
+    return rtx30_q4_refresh_request();
+}
+
+/// Pure card guard (unit-tested without GPU): discrete NVIDIA Ampere (sm_86) and Ada (sm_89).
+/// Excludes sm_80 (A100/A30), sm_87 (Jetson Orin integrated), sm_120/121 (Blackwell), Turing/Volta/Pascal.
 inline bool rtx30_card_props_ok(int major, int minor, int integrated, uint64_t total_mem, int mp_count) {
-    return major == 8 && minor == 6 && integrated == 0 && mp_count >= kRtx30MinSmCount &&
+    return major == 8 && (minor == 6 || minor == 9) && integrated == 0 && mp_count >= kRtx30MinSmCount &&
            total_mem >= kRtx30MinVramBytes;
 }
 
@@ -152,7 +176,7 @@ inline Rtx30CardInfo probe_device(int dev) {
         if (!info.ok && rtx30_q4_request().mode != 0) {
             std::fprintf(stderr,
                          "strata: STRATA_RTX30_Q4 refused on device %d (%s, sm_%d%d, %d SMs, %.1f GiB, %s): "
-                         "requires discrete NVIDIA Ampere sm_86 GPU; running stock path\n",
+                         "requires discrete NVIDIA Ampere sm_86 or Ada sm_89 GPU; running stock path\n",
                          dev, got ? p.name : "unknown", info.major, info.minor, info.sm_count,
                          static_cast<double>(info.vram_bytes) / static_cast<double>(kRtx30GiB),
                          (got && p.integrated) ? "integrated" : "discrete");
@@ -167,7 +191,7 @@ inline Rtx30CardInfo probe_device(int dev) {
         if (rtx30_q4_request().mode != 0) {
             std::fprintf(stderr,
                          "strata: STRATA_RTX30_Q4 refused on non-CUDA build (device %d): "
-                         "requires NVIDIA CUDA sm_86 build; running stock path\n",
+                         "requires NVIDIA CUDA sm_86/sm_89 build; running stock path\n",
                          dev);
         }
     }

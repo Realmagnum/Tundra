@@ -200,6 +200,9 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_AD102_OPT", "1"},
             {"STRATA_NV8211", "1"},
         };
+#ifdef STRATA_RTX30_CUDA
+        t.push_back({"STRATA_RTX30_Q4_EXACT", "1"});
+#endif  // STRATA_RTX30_CUDA
 #ifdef STRATA_Q4_OPT
         if (strata::core::q4_opt_enabled()) {
             t.push_back({"STRATA_QFUSE", "1"});
@@ -433,11 +436,19 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
 }
 
 std::vector<std::string> apply_nv_defaults(int major, int minor, uint64_t main_vram_bytes, int cudart_version, bool sm75_tensor_cores, int main_sm_count) {
+    return apply_nv_defaults_for(major, minor, strata::qwen_defaults_026(), main_vram_bytes, cudart_version, sm75_tensor_cores, main_sm_count);
+}
+
+std::vector<std::string> apply_nv_defaults_for(int major, int minor, bool defaults026, uint64_t main_vram_bytes, int cudart_version, bool sm75_tensor_cores, int main_sm_count) {
     const NvArchClass ac = classify_nv_arch(major, minor, main_sm_count);
     std::vector<std::string> set;
     bool fetch_set = false, split_set = false;
-    for (const auto& kv : nv_default_env(major, minor, strata::qwen_defaults_026(), main_vram_bytes, cudart_version, sm75_tensor_cores, main_sm_count)) {
+    for (const auto& kv : nv_default_env(major, minor, defaults026, main_vram_bytes, cudart_version, sm75_tensor_cores, main_sm_count)) {
         if (std::getenv(kv.first.c_str()) != nullptr) continue;   // the user's setting wins, whatever it is
+#ifdef STRATA_RTX30_CUDA
+        // Preserve explicit STRATA_RTX30_Q4=1 (fast) or STRATA_RTX30_Q4=0 (off): never silently inject _EXACT=1.
+        if (kv.first == "STRATA_RTX30_Q4_EXACT" && std::getenv("STRATA_RTX30_Q4") != nullptr) continue;
+#endif  // STRATA_RTX30_CUDA
 #if defined(_WIN32)
         _putenv_s(kv.first.c_str(), kv.second.c_str());
 #else
@@ -447,6 +458,9 @@ std::vector<std::string> apply_nv_defaults(int major, int minor, uint64_t main_v
         if (kv.first == "STRATA_ADAPT_FETCH") fetch_set = true;
         if (kv.first == "STRATA_GDN_SPLIT") split_set = true;
     }
+#ifdef STRATA_RTX30_CUDA
+    strata::core::rtx30_q4_refresh_request();
+#endif  // STRATA_RTX30_CUDA
     adapt_fetch_default_flag() = fetch_set;
     gdn_split_default_flag() = split_set;
     if (!set.empty()) {

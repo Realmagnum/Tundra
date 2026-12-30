@@ -5,6 +5,9 @@
 #include "strata/core/nv_arch_class.hpp"
 #include "strata/core/nv_chunk.hpp"
 #include "strata/core/nv_defaults.hpp"
+#ifdef STRATA_RTX30_CUDA
+#include "strata/core/rtx30_q4.hpp"
+#endif
 #include "strata/core/q4_arch_switch.hpp"
 #include "strata/core/q4_opt.hpp"
 #include "strata/prefill/nvfp4_prefill_mode.hpp"
@@ -171,24 +174,41 @@ int main() {
     }
     // sm_89 (RTX 40 / Ada Lovelace)
     {
+#ifdef STRATA_RTX30_CUDA
+        constexpr size_t rtx30n = 1;
+#else
+        constexpr size_t rtx30n = 0;
+#endif
         unset("STRATA_SM89_PERF");
         const auto t = nv_default_env(8, 9, false);
-        CHECK(t.size() == 27 + q4n && find(t, "STRATA_HC_UPMIX") && *find(t, "STRATA_HC_UPMIX") == "1");
+        CHECK(t.size() == 27 + q4n + rtx30n && find(t, "STRATA_HC_UPMIX") && *find(t, "STRATA_HC_UPMIX") == "1");
         CHECK(find(t, "STRATA_ADAPT_LAG") && *find(t, "STRATA_ADAPT_LAG") == "2");
         CHECK(find(t, "STRATA_ATTN_DAILY") && *find(t, "STRATA_ATTN_DAILY") == "1");
         CHECK(find(t, "STRATA_PREFILL_CPU_SHARE_MAX") && *find(t, "STRATA_PREFILL_CPU_SHARE_MAX") == "6144");
         CHECK(find(t, "STRATA_PF_FUSED_KQ") && *find(t, "STRATA_PF_FUSED_KQ") == "1");
         CHECK(find(t, "STRATA_AD102_QSA") && *find(t, "STRATA_AD102_QSA") == "1");
         CHECK(find(t, "STRATA_KQP_CUDA") && *find(t, "STRATA_KQP_CUDA") == "1");
+#ifdef STRATA_RTX30_CUDA
+        CHECK(find(t, "STRATA_RTX30_Q4_EXACT") && *find(t, "STRATA_RTX30_Q4_EXACT") == "1");
+        CHECK(!find(t, "STRATA_RTX30_Q4"));
+#endif
         CHECK(!find(t, "STRATA_L2_PF"));
         CHECK(!find(t, "STRATA_HC_Q8"));
         CHECK(!find(t, "STRATA_VERIFY_DEVICE_HITS"));
+        const auto t8 = nv_default_env(8, 9, false, 8ull << 30);
+        CHECK(t8.size() == 28 + q4n + rtx30n && find(t8, "STRATA_ADAPT_FETCH"));
         const auto t12 = nv_default_env(8, 9, false, 12ull << 30);
-        CHECK(t12.size() == 28 + q4n && find(t12, "STRATA_ADAPT_FETCH") && *find(t12, "STRATA_ADAPT_FETCH") == "2");
+        CHECK(t12.size() == 28 + q4n + rtx30n && find(t12, "STRATA_ADAPT_FETCH") && *find(t12, "STRATA_ADAPT_FETCH") == "2");
         CHECK(!find(t12, "STRATA_VERIFY_DEVICE_HITS") && !find(t12, "STRATA_VHEAD_BITPLANE"));
+        const auto t16 = nv_default_env(8, 9, false, 16ull << 30);
+        CHECK(t16.size() == 27 + q4n + rtx30n && !find(t16, "STRATA_ADAPT_FETCH") && !find(t16, "STRATA_VERIFY_DEVICE_HITS"));
+        const auto t20 = nv_default_env(8, 9, false, 20ull << 30);
+        CHECK(t20.size() == 28 + q4n + rtx30n && find(t20, "STRATA_VERIFY_DEVICE_HITS") && !find(t20, "STRATA_VHEAD_BITPLANE"));
         const auto t24 = nv_default_env(8, 9, false, 24ull << 30);
-        CHECK(t24.size() == 29 + q4n && find(t24, "STRATA_VERIFY_DEVICE_HITS") && find(t24, "STRATA_VHEAD_BITPLANE"));
+        CHECK(t24.size() == 29 + q4n + rtx30n && find(t24, "STRATA_VERIFY_DEVICE_HITS") && find(t24, "STRATA_VHEAD_BITPLANE"));
         CHECK(!find(t24, "STRATA_ADAPT_FETCH"));
+        const auto t32 = nv_default_env(8, 9, false, 32ull << 30);
+        CHECK(t32.size() == 29 + q4n + rtx30n && find(t32, "STRATA_VERIFY_DEVICE_HITS") && find(t32, "STRATA_VHEAD_BITPLANE"));
         CHECK(nv_default_env(8, 9, true).empty());
         put("STRATA_SM89_PERF", "0");
         CHECK(nv_default_env(8, 9, false).empty());
@@ -475,6 +495,52 @@ int main() {
         CHECK(nv_default_env(12, 0, false, 32ull << 30, 13000).empty());
         unset("STRATA_SM120_PERF");
         CHECK(nv_default_env(12, 0, true, 32ull << 30, 13000).empty());
+    }
+    {
+#ifdef STRATA_RTX30_CUDA
+        // Verify apply_nv_defaults refreshes rtx30_q4_request() even after an early clean-env query,
+        // and preserves explicit STRATA_RTX30_Q4=1 (fast) / =0 (off) / _EXACT=0 (off).
+        auto clear_applied = [&](const std::vector<std::string>& applied) {
+            for (const auto& k : applied) unset(k.c_str());
+        };
+        unset("STRATA_RTX30_Q4");
+        unset("STRATA_RTX30_Q4_EXACT");
+        CHECK(rtx30_q4_refresh_request().mode == 0);
+        CHECK(rtx30_q4_request().mode == 0);
+        {
+            const auto applied = apply_nv_defaults_for(8, 9, false, 16ull << 30);
+            CHECK(rtx30_q4_request().mode == 1);   // clean env -> exact
+            clear_applied(applied);
+        }
+        put("STRATA_RTX30_Q4", "1");
+        unset("STRATA_RTX30_Q4_EXACT");
+        CHECK(rtx30_q4_refresh_request().mode == 2);
+        {
+            const auto applied = apply_nv_defaults_for(8, 9, false, 16ull << 30);
+            CHECK(std::getenv("STRATA_RTX30_Q4_EXACT") == nullptr);
+            CHECK(rtx30_q4_request().mode == 2);   // explicit fast mode preserved
+            clear_applied(applied);
+        }
+        put("STRATA_RTX30_Q4", "0");
+        unset("STRATA_RTX30_Q4_EXACT");
+        CHECK(rtx30_q4_refresh_request().mode == 0);
+        {
+            const auto applied = apply_nv_defaults_for(8, 9, false, 16ull << 30);
+            CHECK(rtx30_q4_request().mode == 0);   // explicit off preserved
+            clear_applied(applied);
+        }
+        unset("STRATA_RTX30_Q4");
+        put("STRATA_RTX30_Q4_EXACT", "0");
+        CHECK(rtx30_q4_refresh_request().mode == 0);
+        {
+            const auto applied = apply_nv_defaults_for(8, 9, false, 16ull << 30);
+            CHECK(rtx30_q4_request().mode == 0);   // explicit _EXACT=0 preserved
+            clear_applied(applied);
+        }
+        unset("STRATA_RTX30_Q4");
+        unset("STRATA_RTX30_Q4_EXACT");
+        (void) rtx30_q4_refresh_request();
+#endif
     }
     if (fails == 0) std::printf("nv_defaults_test: ok\n");
     return fails == 0 ? 0 : 1;

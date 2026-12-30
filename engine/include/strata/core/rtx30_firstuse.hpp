@@ -25,7 +25,16 @@
 
 #include <cstdint>
 #include <cstdlib>
-#if !defined(_WIN32) && STRATA_RTX30_Q4_CUDA_RUNTIME
+#include <cstring>
+#if defined(_WIN32) && STRATA_RTX30_Q4_CUDA_RUNTIME
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif !defined(_WIN32) && STRATA_RTX30_Q4_CUDA_RUNTIME
 #include <dlfcn.h>
 #endif
 
@@ -34,73 +43,126 @@ namespace strata::core {
 inline constexpr int64_t kRtx30LazyHeadroomDefaultMib = 48;
 
 /// Pure helper (unit-tested without GPU): whether to set CUDA_MODULE_LOADING=LAZY before context creation.
-/// Never overrides an explicit CUDA_MODULE_LOADING; never fires when STRATA_RTX30_Q4 is off or sub-switch is 0.
-inline bool rtx30_want_lazy_modules_from(bool cuda_runtime,
-                                         const char* rtx30_q4_env,
-                                         const char* rtx30_exact_env,
-                                         const char* lazy_sub_env,
-                                         const char* cuda_mod_loading_env) noexcept {
+/// Never overrides an explicit CUDA_MODULE_LOADING; respects explicit STRATA_RTX30_Q4=0 / _EXACT=0 and
+/// STRATA_RTX30_LAZY_MODULES=0. In a clean environment (neither STRATA_RTX30_Q4 nor _EXACT set), enables LAZY
+/// only when all visible GPUs are Ada (sm_89) and neither STRATA_SM89_PERF=0 nor STRATA_DEFAULTS=026 is set
+/// (leaving sm_86 clean-env behavior untouched).
+inline bool rtx30_want_lazy_modules_ex(bool cuda_runtime,
+                                       const char* rtx30_q4_env,
+                                       const char* rtx30_exact_env,
+                                       const char* lazy_sub_env,
+                                       const char* cuda_mod_loading_env,
+                                       const char* sm89_perf_env,
+                                       const char* defaults_env,
+                                       bool all_sm89_present) noexcept {
     if (!cuda_runtime) return false;
     if (cuda_mod_loading_env != nullptr && cuda_mod_loading_env[0] != '\0') return false;
     const Rtx30Request req = rtx30_q4_resolve(rtx30_q4_env, rtx30_exact_env);
-    if (req.mode == 0) return false;
+    if (req.explicit_req) {
+        if (req.mode == 0) return false;
+    } else {
+        if (!all_sm89_present) return false;
+        if (sm89_perf_env != nullptr && sm89_perf_env[0] == '0') return false;
+        if (defaults_env != nullptr && std::strcmp(defaults_env, "026") == 0) return false;
+    }
     if (lazy_sub_env != nullptr && lazy_sub_env[0] != '\0') {
         return rtx30_q4_env_truthy(lazy_sub_env);
     }
     return true;
 }
 
-/// Pre-CUDA-context NVML check: returns false when NVML is loaded, enumerates >= 1 GPUs, and NONE is sm_86,
-/// so setting STRATA_RTX30_Q4=1 on an RTX 40/50/A100/H100 machine leaves CUDA_MODULE_LOADING untouched.
-inline bool rtx30_nvml_may_have_sm86() noexcept {
-#if !defined(_WIN32) && STRATA_RTX30_Q4_CUDA_RUNTIME
-    void* h = dlopen("libnvidia-ml.so.1", RTLD_LAZY | RTLD_LOCAL);
-    if (!h) return true;
+/// Backward-compatible 5-arg pure helper (explicit-flag policy, clean env stays off).
+inline bool rtx30_want_lazy_modules_from(bool cuda_runtime,
+                                         const char* rtx30_q4_env,
+                                         const char* rtx30_exact_env,
+                                         const char* lazy_sub_env,
+                                         const char* cuda_mod_loading_env) noexcept {
+    return rtx30_want_lazy_modules_ex(cuda_runtime, rtx30_q4_env, rtx30_exact_env, lazy_sub_env,
+                                      cuda_mod_loading_env, nullptr, nullptr, false);
+}
+
+struct Rtx30NvmlArch {
+    bool probed = false;
+    bool any_sm86 = false;
+    bool any_sm89 = false;
+    bool all_sm89 = false;
+};
+
+/// Pre-CUDA-context NVML probe (Windows nvml.dll + POSIX libnvidia-ml.so.1) so the early lazy-module
+/// decision can see homogeneous sm_89 before apply_nv_defaults() runs, without creating a CUDA context.
+inline Rtx30NvmlArch rtx30_nvml_probe_arch() noexcept {
+    Rtx30NvmlArch out{};
+#if STRATA_RTX30_Q4_CUDA_RUNTIME
     using InitFn = int (*)();
     using ShutFn = int (*)();
     using CountFn = int (*)(unsigned int*);
     using HandleFn = int (*)(unsigned int, void**);
     using CapFn = int (*)(void*, int*, int*);
+#if defined(_WIN32)
+    HMODULE h = LoadLibraryA("nvml.dll");
+    if (!h) return out;
+    auto fn_init = reinterpret_cast<InitFn>(GetProcAddress(h, "nvmlInit_v2"));
+    auto fn_shut = reinterpret_cast<ShutFn>(GetProcAddress(h, "nvmlShutdown"));
+    auto fn_cnt  = reinterpret_cast<CountFn>(GetProcAddress(h, "nvmlDeviceGetCount_v2"));
+    auto fn_dev  = reinterpret_cast<HandleFn>(GetProcAddress(h, "nvmlDeviceGetHandleByIndex_v2"));
+    auto fn_cap  = reinterpret_cast<CapFn>(GetProcAddress(h, "nvmlDeviceGetCudaComputeCapability"));
+#else
+    void* h = dlopen("libnvidia-ml.so.1", RTLD_LAZY | RTLD_LOCAL);
+    if (!h) return out;
     auto fn_init = reinterpret_cast<InitFn>(dlsym(h, "nvmlInit_v2"));
     auto fn_shut = reinterpret_cast<ShutFn>(dlsym(h, "nvmlShutdown"));
     auto fn_cnt  = reinterpret_cast<CountFn>(dlsym(h, "nvmlDeviceGetCount_v2"));
     auto fn_dev  = reinterpret_cast<HandleFn>(dlsym(h, "nvmlDeviceGetHandleByIndex_v2"));
     auto fn_cap  = reinterpret_cast<CapFn>(dlsym(h, "nvmlDeviceGetCudaComputeCapability"));
-    bool allow = true;
+#endif
     if (fn_init && fn_cnt && fn_dev && fn_cap && fn_init() == 0) {
         unsigned int n = 0;
         if (fn_cnt(&n) == 0 && n > 0) {
-            bool found_86 = false;
+            out.probed = true;
+            bool all89 = true;
             for (unsigned int i = 0; i < n; ++i) {
                 void* dev = nullptr;
                 int maj = 0, min = 0;
-                if (fn_dev(i, &dev) == 0 && fn_cap(dev, &maj, &min) == 0 && maj == 8 && min == 6) {
-                    found_86 = true;
-                    break;
+                if (fn_dev(i, &dev) == 0 && fn_cap(dev, &maj, &min) == 0) {
+                    if (maj == 8 && min == 6) out.any_sm86 = true;
+                    if (maj == 8 && min == 9) out.any_sm89 = true;
+                    else all89 = false;
+                } else {
+                    all89 = false;
                 }
             }
-            allow = found_86;
+            out.all_sm89 = all89;
         }
         if (fn_shut) (void) fn_shut();
     }
-    dlclose(h);
-    return allow;
+#if defined(_WIN32)
+    FreeLibrary(h);
 #else
-    return true;
+    dlclose(h);
 #endif
+#endif
+    return out;
+}
+
+/// Pre-CUDA-context NVML check: returns false when NVML enumerates >= 1 GPUs and NONE is sm_86 or sm_89.
+inline bool rtx30_nvml_may_have_sm86() noexcept {
+    const Rtx30NvmlArch a = rtx30_nvml_probe_arch();
+    return !a.probed || a.any_sm86 || a.any_sm89;
 }
 
 /// Applies CUDA_MODULE_LOADING=LAZY for an already-determined runtime/GPU eligibility (unit-tested without GPU).
-inline bool rtx30_apply_lazy_module_loading_for(bool cuda_runtime, bool sm86_present) noexcept {
+inline bool rtx30_apply_lazy_module_loading_for(bool cuda_runtime, bool supported_present,
+                                                bool all_sm89_present = false) noexcept {
     const char* mode = std::getenv("CUDA_MODULE_LOADING");
-    if (!rtx30_want_lazy_modules_from(cuda_runtime,
-                                      std::getenv("STRATA_RTX30_Q4"),
-                                      std::getenv("STRATA_RTX30_Q4_EXACT"),
-                                      std::getenv("STRATA_RTX30_LAZY_MODULES"),
-                                      mode)) {
+    const char* q4 = std::getenv("STRATA_RTX30_Q4");
+    const char* ex = std::getenv("STRATA_RTX30_Q4_EXACT");
+    if (!rtx30_want_lazy_modules_ex(cuda_runtime, q4, ex, std::getenv("STRATA_RTX30_LAZY_MODULES"), mode,
+                                    std::getenv("STRATA_SM89_PERF"), std::getenv("STRATA_DEFAULTS"),
+                                    all_sm89_present)) {
         return false;
     }
-    if (!sm86_present) return false;
+    const Rtx30Request req = rtx30_q4_resolve(q4, ex);
+    if (req.explicit_req && !supported_present) return false;
 #if defined(_WIN32)
     return _putenv_s("CUDA_MODULE_LOADING", "LAZY") == 0;
 #else
@@ -109,22 +171,26 @@ inline bool rtx30_apply_lazy_module_loading_for(bool cuda_runtime, bool sm86_pre
 #endif
 }
 
-/// Sets CUDA_MODULE_LOADING=LAZY before the first CUDA call when STRATA_RTX30_Q4 / _EXACT is requested and the
-/// caller did not explicitly set CUDA_MODULE_LOADING.  Returns true only if this helper actually set LAZY.
+/// Sets CUDA_MODULE_LOADING=LAZY before the first CUDA call when STRATA_RTX30_Q4 / _EXACT is requested
+/// (or on homogeneous sm_89 in a clean environment) and the caller did not explicitly set CUDA_MODULE_LOADING.
 inline bool rtx30_apply_lazy_module_loading() noexcept {
 #if STRATA_RTX30_Q4_CUDA_RUNTIME
     constexpr bool kCudaRt = true;
 #else
     constexpr bool kCudaRt = false;
 #endif
-    if (!rtx30_want_lazy_modules_from(kCudaRt,
-                                      std::getenv("STRATA_RTX30_Q4"),
-                                      std::getenv("STRATA_RTX30_Q4_EXACT"),
-                                      std::getenv("STRATA_RTX30_LAZY_MODULES"),
-                                      std::getenv("CUDA_MODULE_LOADING"))) {
-        return false;
-    }
-    return rtx30_apply_lazy_module_loading_for(kCudaRt, rtx30_nvml_may_have_sm86());
+    if (!kCudaRt) return false;
+    const char* mode = std::getenv("CUDA_MODULE_LOADING");
+    if (mode != nullptr && mode[0] != '\0') return false;
+    const char* q4 = std::getenv("STRATA_RTX30_Q4");
+    const char* ex = std::getenv("STRATA_RTX30_Q4_EXACT");
+    const Rtx30Request req = rtx30_q4_resolve(q4, ex);
+    if (req.explicit_req && req.mode == 0) return false;
+    const char* lazy_sub = std::getenv("STRATA_RTX30_LAZY_MODULES");
+    if (lazy_sub != nullptr && lazy_sub[0] != '\0' && !rtx30_q4_env_truthy(lazy_sub)) return false;
+    const Rtx30NvmlArch arch = rtx30_nvml_probe_arch();
+    const bool supported = !arch.probed || arch.any_sm86 || arch.any_sm89;
+    return rtx30_apply_lazy_module_loading_for(kCudaRt, supported, arch.probed && arch.all_sm89);
 }
 
 /// Pure helper (unit-tested without GPU): extra late-allocation headroom (MiB) reserved for lazy kernel loads.

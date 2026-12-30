@@ -7,6 +7,15 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+
+static void set_env_var(const char* k, const char* v) {
+#if defined(_WIN32)
+    _putenv_s(k, v ? v : "");
+#else
+    if (v) setenv(k, v, 1); else unsetenv(k);
+#endif
+}
 
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("FAIL line %d: %s\n", __LINE__, #c); ++fails; } } while (0)
@@ -52,7 +61,18 @@ int main() {
     // --- rejected non-sm_86 / integrated cards
     CHECK(!sc::rtx30_card_props_ok(8, 0, 0, 80 * GiB, 108)); // A100 sm_80
     CHECK(!sc::rtx30_card_props_ok(8, 7, 1, 64 * GiB, 16));  // Jetson Orin sm_87 integrated
-    CHECK(!sc::rtx30_card_props_ok(8, 9, 0, 24 * GiB, 128)); // RTX 4090 sm_89
+    // --- sm_89 (Ada) card guard: discrete 8-48 GiB accepted, integrated / <3 GiB / <16 SMs rejected
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 8 * GiB, 24));   // RTX 4060 8GB (24 SMs)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 12 * GiB, 46));  // RTX 4070 12GB (46 SMs)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 16 * GiB, 34));  // RTX 4060 Ti 16GB (34 SMs)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 16 * GiB, 76));  // RTX 4080 16GB (76 SMs)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 20 * GiB, 60));  // Ada 20GB class
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 24 * GiB, 128)); // RTX 4090 24GB (128 SMs)
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 32 * GiB, 128)); // Ada 32GB class
+    CHECK(sc::rtx30_card_props_ok(8, 9, 0, 48 * GiB, 142)); // RTX 6000 Ada 48GB (142 SMs)
+    CHECK(!sc::rtx30_card_props_ok(8, 9, 1, 16 * GiB, 34)); // integrated sm_89 rejected
+    CHECK(!sc::rtx30_card_props_ok(8, 9, 0, 2 * GiB, 24));  // < 3 GiB sm_89 rejected
+    CHECK(!sc::rtx30_card_props_ok(8, 9, 0, 8 * GiB, 12));  // < 16 SMs sm_89 rejected
     CHECK(!sc::rtx30_card_props_ok(12, 0, 0, 32 * GiB, 170));// RTX 5090 sm_120
     CHECK(!sc::rtx30_card_props_ok(12, 1, 1, 128 * GiB, 48));// GB10 sm_121
     CHECK(!sc::rtx30_card_props_ok(7, 5, 0, 24 * GiB, 72));  // Titan RTX sm_75
@@ -65,7 +85,27 @@ int main() {
     CHECK(effective("1", nullptr, 8, 6, 0, 24 * GiB, 84) == 2);
     CHECK(effective("1", "1", 8, 6, 0, 24 * GiB, 84) == 1);
     CHECK(effective(nullptr, "1", 8, 6, 0, 12 * GiB, 80) == 1);
-    CHECK(effective("1", nullptr, 8, 9, 0, 24 * GiB, 128) == 0); // refused on RTX 4090
+    CHECK(effective(nullptr, nullptr, 8, 9, 0, 16 * GiB, 34) == 0);  // clean env off before nv_defaults
+    CHECK(effective(nullptr, "1", 8, 9, 0, 16 * GiB, 34) == 1);      // exact on RTX 4060 Ti 16GB
+    CHECK(effective("1", "1", 8, 9, 0, 24 * GiB, 128) == 1);         // exact on RTX 4090
+    CHECK(effective("1", nullptr, 8, 9, 0, 24 * GiB, 128) == 2);     // fast on RTX 4090
+    CHECK(effective("0", "1", 8, 9, 0, 16 * GiB, 34) == 0);          // =0 wins over _EXACT=1 on sm_89
+
+    // --- rtx30_q4_request() + rtx30_q4_refresh_request() must not stick to an early {0, false}
+    set_env_var("STRATA_RTX30_Q4", nullptr);
+    set_env_var("STRATA_RTX30_Q4_EXACT", nullptr);
+    CHECK(sc::rtx30_q4_refresh_request().mode == 0);
+    CHECK(sc::rtx30_q4_request().mode == 0);
+    set_env_var("STRATA_RTX30_Q4_EXACT", "1");
+    CHECK(sc::rtx30_q4_refresh_request().mode == 1);
+    CHECK(sc::rtx30_q4_request().mode == 1);
+    set_env_var("STRATA_RTX30_Q4", "1");
+    set_env_var("STRATA_RTX30_Q4_EXACT", nullptr);
+    CHECK(sc::rtx30_q4_refresh_request().mode == 2);
+    CHECK(sc::rtx30_q4_request().mode == 2);
+    set_env_var("STRATA_RTX30_Q4", nullptr);
+    set_env_var("STRATA_RTX30_Q4_EXACT", nullptr);
+    CHECK(sc::rtx30_q4_refresh_request().mode == 0);
     CHECK(effective("1", "1", 12, 0, 0, 32 * GiB, 170) == 0);    // refused on RTX 5090
     CHECK(effective("1", nullptr, 8, 0, 0, 80 * GiB, 108) == 0); // refused on A100
 
