@@ -51,7 +51,8 @@ bool adapt_fetch_default_card(int major, int minor, uint64_t vram_bytes) {
     const int cc = strata::cc_of(major, minor);
     if (vram_bytes == 0) return false;
     if ((cc / 10) == 12) return vram_bytes <= kAdaptFetchMaxVramBytes;
-    if (cc == 86 || cc == 89) return vram_bytes <= kAdaptFetchLowVramBytes;
+    if (cc == 86) return vram_bytes <= kAdaptFetchLowVramBytes;
+    if (cc == 89) return vram_bytes <= kAdaptFetchMaxVramBytes;
     return false;
 }
 

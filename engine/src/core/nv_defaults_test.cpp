@@ -186,6 +186,11 @@ int main() {
         const auto t12 = nv_default_env(8, 9, false, 12ull << 30);
         CHECK(t12.size() == 28 + q4n && find(t12, "STRATA_ADAPT_FETCH") && *find(t12, "STRATA_ADAPT_FETCH") == "2");
         CHECK(!find(t12, "STRATA_VERIFY_DEVICE_HITS") && !find(t12, "STRATA_VHEAD_BITPLANE"));
+        const auto t16 = nv_default_env(8, 9, false, 16ull << 30);
+        CHECK(t16.size() == 28 + q4n && find(t16, "STRATA_ADAPT_FETCH") && *find(t16, "STRATA_ADAPT_FETCH") == "2");
+        CHECK(!find(t16, "STRATA_VERIFY_DEVICE_HITS") && !find(t16, "STRATA_VHEAD_BITPLANE"));
+        const auto t20 = nv_default_env(8, 9, false, 20ull << 30);
+        CHECK(t20.size() == 28 + q4n && find(t20, "STRATA_VERIFY_DEVICE_HITS") && !find(t20, "STRATA_ADAPT_FETCH"));
         const auto t24 = nv_default_env(8, 9, false, 24ull << 30);
         CHECK(t24.size() == 29 + q4n && find(t24, "STRATA_VERIFY_DEVICE_HITS") && find(t24, "STRATA_VHEAD_BITPLANE"));
         CHECK(!find(t24, "STRATA_ADAPT_FETCH"));
