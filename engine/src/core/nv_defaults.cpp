@@ -193,7 +193,7 @@ std::vector<std::pair<std::string, std::string>> nv_default_env(int major, int m
             {"STRATA_KQP_CUDA_FAST", "1"},
             {"STRATA_HC_BF16TC", "1"},
             {"STRATA_K256_CPASYNC", "1"},
-            {"STRATA_PF_GEMM_W8A8", "1"},
+            // #10804: keep STRATA_PF_GEMM_W8A8 opt-in on sm_89 (matching sm_86) until 128K+ recall parity is proven.
             {"STRATA_PA_I8_TR", "1"},
             {"STRATA_DQ_FAST", "1"},
             {"STRATA_AD102_QSA", "1"},
